@@ -122,3 +122,16 @@ interval:
   ad2:
     message:
       - "⚠️ 长时间游戏请记得休息, 保护视力"
+
+# === 覆盖服务端内置欢迎 ===
+# 启用后, 插件在加载/重载时把下方写出的键内存级改写进服务端 Data.configServer:
+#   enterAd: 服务端进服时发给单个玩家的欢迎语 (ConfigServer.json 的 enterAd)
+#   startAd: 服务端开局时发给整房间的广播 (ConfigServer.json 的 startAd)
+# 规则: enabled: true 且写出对应键才生效 (写空串 "" = 清空服务端该项, 使内置欢迎失效);
+# 没写出的键保持服务端原值。插件本身不回写服务端配置文件; 但若管理员在管理端保存
+# 服务端配置, 当前内存值 (含覆盖) 会被一并写入 ConfigServer.json, 覆盖随之固化。
+# 注意: 框架硬编码的「玩家: XX 加入服务器」进房提示无法通过此功能关闭。
+override:
+  enabled: false
+  # enterAd: ""
+  # startAd: ""

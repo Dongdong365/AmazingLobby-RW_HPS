@@ -63,6 +63,8 @@ public class LobbyConfig {
     public Hourly hourly;
     /** 周期广播: 每 minutes 分钟给整房间发一条, messages 多条按序轮流 */
     public Interval interval;
+    /** 服务端内置欢迎覆盖: 加载/重载时内存级改写 Data.configServer 的 enterAd/startAd (空串=清空) */
+    public Override override;
     /** 磁盘上用的是旧键 bugu (hourly 缺失时回退读取) —— 供调用方提示用户改名; 新键存在时恒为 false */
     public boolean legacyBuguKeyUsed = false;
 
@@ -73,6 +75,7 @@ public class LobbyConfig {
         timeperiod = new TimeBlock();
         hourly = new Hourly();
         interval = new Interval();
+        override = new Override();
     }
 
     /** 默认值 (与内置模板 config.yml 保持一致: 用于配置文件解析失败回退 + 缺键补齐) */
@@ -172,6 +175,20 @@ public class LobbyConfig {
         public LinkedHashMap<String, TimedEntry> entries = new LinkedHashMap<>();
     }
 
+    /** 服务端内置欢迎覆盖: 启用后插件按所写值内存级改写 Data.configServer 的 enterAd/startAd */
+    public static class Override {
+        /** false=不动服务端配置 (默认) | true=加载/重载时改写 enterAd 与 startAd */
+        public boolean enabled = false;
+        /** 进服时服务端发给单个玩家的欢迎语改写值 (空串=清空) */
+        public String enterAd = "";
+        /** 开局时服务端发给整房间的广播改写值 (空串=清空) */
+        public String startAd = "";
+        /** enterAd 键在配置文件中是否显式写出; 只有写出 (含空串) 时 enabled 才真正改写该项 */
+        public boolean enterAdSet = false;
+        /** startAd 键在配置文件中是否显式写出; 只有写出 (含空串) 时 enabled 才真正改写该项 */
+        public boolean startAdSet = false;
+    }
+
     // ==================== YAML 加载 ====================
 
     /**
@@ -231,6 +248,7 @@ public class LobbyConfig {
         }
         c.hourly = readHourly(hourlyObj, c.hourly);
         c.interval = readInterval(m.get("interval"), c.interval);
+        c.override = readOverride(m.get("override"), c.override);
         return c;
     }
 
@@ -324,6 +342,27 @@ public class LobbyConfig {
         return b;
     }
 
+    @SuppressWarnings("unchecked")
+    private static Override readOverride(Object obj, Override def) {
+        Override o = new Override();
+        if (obj instanceof Map) {
+            Map<?, ?> om = (Map<?, ?>) obj;
+            o.enabled = firstBool(om, "enabled", def.enabled);
+            // 键存在即改写 (含空串=清空); 缺键保留服务端原值 —— 用 *Set 标记区分
+            Object enterAd = om.get("enterAd");
+            o.enterAdSet = enterAd != null;
+            o.enterAd = enterAd == null ? "" : String.valueOf(enterAd);
+            Object startAd = om.get("startAd");
+            o.startAdSet = startAd != null;
+            o.startAd = startAd == null ? "" : String.valueOf(startAd);
+        } else {
+            o.enabled = def.enabled;
+            o.enterAd = def.enterAd;
+            o.startAd = def.startAd;
+        }
+        return o;
+    }
+
     /** 读取 int 配置: 数字直接取; 字符串数字解析; 越界/非法回默认 (touplist 同款容错)。 */
     private static int firstInt(Map<?, ?> m, String k, int def) {
         Object v = m.get(k);
@@ -383,6 +422,7 @@ public class LobbyConfig {
         map.put("timeperiod", "timeblock");
         map.put("hourly", "hourly");
         map.put("interval", "interval");
+        map.put("override", "override");
         ALL_CONFIG_KEYS_SCHEMA = Collections.unmodifiableMap(map);
     }
 
@@ -458,6 +498,15 @@ public class LobbyConfig {
                 sb.append("  ").append(en.getKey()).append(":\n");
                 appendList(sb, "    message", e.message);
             }
+            return sb.toString();
+        }
+        if ("override".equals(value)) {
+            LobbyConfig def = defaultConfig();
+            Override b = def.override;
+            StringBuilder sb = new StringBuilder();
+            sb.append(key).append(":\n");
+            sb.append("  enabled: ").append(b.enabled ? "true" : "false").append('\n');
+            // 追加段只写 enabled 总开关: enterAd/startAd 缺省=不改写服务端原值, 需要改写时再手动补行
             return sb.toString();
         }
         return key + ": " + formatYamlValue(value) + "\n";

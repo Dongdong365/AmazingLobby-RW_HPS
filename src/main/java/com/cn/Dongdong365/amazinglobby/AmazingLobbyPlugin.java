@@ -19,6 +19,7 @@ Source: DongServer
 
 package com.cn.Dongdong365.amazinglobby;
 
+import net.rwhps.server.data.bean.BeanServerConfig;
 import net.rwhps.server.data.global.Data;
 import net.rwhps.server.func.StrCons;
 import net.rwhps.server.game.event.EventManage;
@@ -288,7 +289,59 @@ public class AmazingLobbyPlugin extends Plugin {
         if (loaded.legacyBuguKeyUsed) {
             Log.warn(TAG + "配置使用了旧键 `bugu` (已改名 `hourly`), 本次已按旧键读取; 建议把 config.yml 里的 `bugu` 段改名为 `hourly`。");
         }
+        applyOverride();
         Log.debug(TAG + "配置加载成功: " + f.getPath());
+    }
+
+    /**
+     * override: 启用时用 copy() 替换内存里的服务端 Data.configServer (纯内存, 不回写管理员的
+     * ConfigServer.json; 服务端重启后框架重读 JSON, 本方法在每次 onEnable/reload 都会再执行, 覆盖自动恢复)。
+     * 只覆盖配置里显式写出的键 (空串=清空), 没写出的保留服务端原值。
+     * 两个必做动作:
+     *  1. copy() 是全参 21 位调用, 顺序即 BeanServerConfig 声明顺序 (见下方行内注释);
+     *     框架升级 Server-All.jar 加字段时这里会编译报错, 按新顺序补齐即可。
+     *  2. copy() 新实例不带 @Transient 的 bindFile 绑定 (管理端 save() 落盘要用的 FileUtils),
+     *     必须重新 bindFile(Companion 共享的文件), 否则服务端保存配置时抛 LateinitPropertyAccessException。
+     */
+    private void applyOverride() {
+        LobbyConfig.Override o = config.override;
+        if (o == null || !o.enabled) {
+            return;
+        }
+        if (!o.enterAdSet && !o.startAdSet) {
+            Log.warn(TAG + "override 已启用, 但未写出 enterAd/startAd (注释掉的键不算), 服务端内置欢迎未改动");
+            return;
+        }
+        BeanServerConfig cur = Data.configServer;
+        BeanServerConfig copy = cur.copy(
+                cur.getServerID(),                                  // serverID
+                o.enterAdSet ? o.enterAd : cur.getEnterAd(),        // enterAd
+                o.startAdSet ? o.startAd : cur.getStartAd(),        // startAd
+                cur.getMaxPlayerJoinAd(),                           // maxPlayerJoinAd
+                cur.getStartPlayerJoinAd(),                         // startPlayerJoinAd
+                cur.getPasswd(),                                    // passwd
+                cur.getMaxPlayer(),                                  // maxPlayer
+                cur.getOneAdmin(),                                  // oneAdmin
+                cur.getStartMinPlayerSize(),                        // startMinPlayerSize
+                cur.getAutoStartMinPlayerSize(),                    // autoStartMinPlayerSize
+                cur.getMaxGameIngTime(),                            // maxGameIngTime
+                cur.getMaxOnlyAIGameIngTime(),                      // maxOnlyAIGameIngTime
+                cur.getEnableAI(),                                   // enableAI
+                cur.getMaxMessageLen(),                              // maxMessageLen
+                cur.getMaxUnit(),                                    // maxUnit
+                cur.getDefIncome(),                                  // defIncome
+                cur.isAfk(),                                         // isAfk
+                cur.getMuteAll(),                                    // muteAll
+                cur.getTurnStoneIntoGold(),                          // turnStoneIntoGold
+                cur.getModsLoadErrorPrint(),                         // modsLoadErrorPrint
+                cur.getSaveRePlayFile()                              // saveRePlayFile
+        );
+        copy.bindFile(BeanServerConfig.Companion.getFileUtils());   // 重新绑定落盘文件 (copy 不带 @Transient 的 bindFile)
+        Data.configServer = copy;
+        Log.info(TAG + "已覆盖服务端内置欢迎: enterAd->"
+                + (o.enterAdSet ? (o.enterAd.isEmpty() ? "(清空)" : o.enterAd) : "(保留)")
+                + " / startAd->"
+                + (o.startAdSet ? (o.startAd.isEmpty() ? "(清空)" : o.startAd) : "(保留)"));
     }
 
     private void saveConfig() {
@@ -525,7 +578,7 @@ public class AmazingLobbyPlugin extends Plugin {
                     List<String> lines = c.hourly.message;
                     if (lines != null && !lines.isEmpty()) {
                         broadcast(room, lines, hourStamp.toLocalTime());
-                        Log.info(TAG + "整点报时已发送: " + hourStamp.toLocalTime());
+                        Log.debug(TAG + "整点报时已发送: " + hourStamp.toLocalTime());
                     }
                     lastHourlyFired.set(hourStamp);   // 空文案也标记, 免本小时每周期白判
                 }
@@ -545,7 +598,7 @@ public class AmazingLobbyPlugin extends Plugin {
                         List<String> lines = e.message;
                         if (lines != null && !lines.isEmpty()) {
                             broadcast(room, lines);
-                            Log.info(TAG + "定点广播已发送: " + e.time + " (" + en.getKey() + ")");
+                            Log.debug(TAG + "定点广播已发送: " + e.time + " (" + en.getKey() + ")");
                         }
                         lastTimedFired.put(en.getKey(), today);   // 标记当天已发, 防同日重发
                     }
@@ -564,7 +617,7 @@ public class AmazingLobbyPlugin extends Plugin {
                     String name = new ArrayList<>(c.interval.entries.keySet()).get(idx);
                     broadcast(room, list.get(idx).message);
                     lastIntervalSlot.set(slot);
-                    Log.info(TAG + "周期广播已发送: 第" + (slot + 1) + "轮 " + (idx + 1) + "/" + list.size() + " (" + name + ")");
+                    Log.debug(TAG + "周期广播已发送: 第" + (slot + 1) + "轮 " + (idx + 1) + "/" + list.size() + " (" + name + ")");
                 }
             }
         } catch (Throwable t) {
