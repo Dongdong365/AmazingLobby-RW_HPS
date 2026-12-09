@@ -1,0 +1,124 @@
+# ===================================================================
+#  AmazingLobby 配置文件 (YAML)
+#  修改后在服务端控制台执行 amazinglobby reload，无需重启。
+#  命令直接修改的配置项会被原位重写, 注释行保留; 缺失的键自动在末尾补齐。
+#
+#  占位符: {player} 玩家名 | {online} 当前人数 | {max} 最大人数
+#          {map} 当前地图 | {serverName} 服务器名 | {time} 当前时间(24h)
+#          {twelvetime} 当前时间(12h，时间后面的标记见下方 ampm)
+#  多行: 写在对应 section 的列表里 (一行一个条目)
+#  注意: 条目名字 (test1/testa 等) 在整份文件里不允许重复, 重复时后者生效
+# ===================================================================
+# by:DongServer->Rustedwarfare Dongdong<hellodong@rustedsvrwiki.de5.net>
+
+# 由于铁锈战争消息采用由下到上依次排序的方式，如填写true即按照倒序修复顺序发送，false即按原版顺序由上到下发送。启用换行时此配置无效。
+chatfix: true
+
+# 是否使用换行（启用时多行文字将合并为一段话使用游戏原生换行）
+enter: false
+
+# {twelvetime} 的 AM/PM 自定义词: 留空=不显示 | "上午/下午"(斜杠分隔, 前=上午，后=下午) | 单个词=上下午通用
+ampm: "上午/下午"
+
+# === 进服横幅: 玩家连接成功时, 按房主/玩家发送 ===
+join:
+  enabled: true
+  # 房主欢迎，为空 ` - "" ` 时沿用下方玩家文案
+  host:
+    - "[AmazingLobby] 🎇欢迎来到 {serverName}! 当前地图: {map} | 在线: {online}/{max}"
+    - "你是房主，使用 .help 查看房主命令！"
+  # 玩家欢迎
+  player:
+    - "[AmazingLobby] 🎇欢迎来到 {serverName}! 当前地图: {map} | 在线: {online}/{max}"
+    - "当前服务器正在使用 AmazingLobby 插件！github:https://github.com/Dongdong365/AmazingLobby-RW_HPS"
+
+# === 开局广播：发给整房间。enter 开启时合并为一条；否则按 chatfix 决定逐条发送的顺序。 ===
+start:
+  enabled: true
+  lines:
+    - "对局已开始, 🌃祝好运!🎉"
+
+# === 时间总控 ===
+# 检查频率 (秒)
+# 可选值: 1s ~ 3600s
+# 值越小越精准 (依性能为定)
+timecheck: "60"
+
+# === 定点报时 ===
+# 每天到达 time 时给整房间发 (24时制, 服务端不在线则不补发) ===
+timed:
+  enabled: true
+  # 24时制 支持复制整段后自行添加/删除，名字`test1`等在整个文件中不允许重复
+  test1:
+    time: "8:00"
+    message:
+      - "早安~~~ o(*￣▽￣*)ブ新的一天开始了🌇"
+      - "轻松游戏的同时也要注意休息哦~"
+  test2:
+    time: "12:00"
+    message:
+      - "中午好🏙️！记得休息一下，现在是 {time}"
+      - "轻松游戏的同时也要注意休息哦~"
+  test3:
+    time: "18:00"
+    message:
+      - "晚上好🌃！现在是 {twelvetime}"
+      - "轻松游戏的同时也要注意休息哦~"
+
+# === 进服按时段问候: 每个进服玩家按进服时刻所处时段收到一次 ===
+timeperiod:
+  enabled: true
+  # 24时制, 支持复制整段后自行添加/删除, 名字`test1`等在整个文件中不允许重复
+  # 每段写起止: start(含) ~ end(不含), 如 start: "8:00" / end: "12:00" 即 8:00~11:59
+  # end 缺省或写 "24:00" = 到当天结束; start 缺省 = 0:00; 不支持跨午夜 (start > end 无效)
+  # 区间重叠时, 更晚 start (更窄) 优先
+  testa:
+    start: "0:00"
+    end: "8:00"
+    message:
+      - "夜深了🌃，记得早点休息🛌，明天会更美好"
+  testb:
+    start: "8:00"
+    end: "12:00"
+    message:
+      - "早安呀🌇，新的一天，愿你万事顺心😄"
+  testc:
+    start: "12:00"
+    end: "13:59"
+    message:
+      - "午安🏙️，要好好吃饭🍜，养足精神"
+  testd:
+    start: "13:59"
+    end: "17:59"
+    message:
+      - "下午好🏙️，愿你轻松游玩，收获好心情🎮"
+  teste:
+    start: "17:59"
+    end: "20:59"
+    message:
+      - "傍晚好🌆，忙碌落幕，来放松一下吧🕹️"
+  teste2:
+    start: "20:59"
+    end: "24:00"
+    message:
+      - "晚上好🌃，享受此刻，愿一切安然🎇"
+
+# === 整点报时: 每个整点给整房间发 ===
+# 只在刚过整点的一个 timecheck 宽限窗内发一次; 服务端中途启动/重载时若已过了窗,
+# 本小时不再补发, 留到下一个整点. 文案 {time} 锚定到整点 (如 03:00) 而非实际触发时刻.
+hourly:
+  enabled: true
+  message: "🔔 现在是 {time}/{twelvetime}，整点报时！轻松游戏的同时也要注意休息哦~"
+
+# === 周期广播: 每 minutes 分钟轮发一条 ===
+# 具名条目按顺序轮流: 第1轮发 ad1, 第2轮发 ad2, 发完回 ad1; 同一轮只发一条, 不刷屏.
+interval:
+  enabled: true
+  minutes: "15"
+  ad1:
+    message:
+      - "📢 目前人数较少，如果大家有交流渠道请帮忙招募，谢谢！"
+      - "📢 房间号xxx.xxx.xxx.xxx:xxxx"
+  ad2:
+    message:
+      - "⚠️ 长时间游戏请记得休息, 保护视力"

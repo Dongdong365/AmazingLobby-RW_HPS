@@ -1,0 +1,9 @@
+{
+  "name": "AmazingLobby",
+  "internalName": "amazinglobby",
+  "author": "Dongdong365<hellodong@rustedsvrwiki.de5.net>",
+  "main": "net.amazinglobby.AmazingLobbyPlugin",
+  "description": "最棒善解人意的大厅插件！https://github.com/Dongdong365/AmazingLobby",
+  "version": "1.0.0",
+  "supportedVersions": ">= 3.0"
+}

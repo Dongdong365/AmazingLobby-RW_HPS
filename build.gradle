@@ -1,0 +1,32 @@
+plugins {
+    id 'java'
+}
+
+sourceCompatibility = 11
+targetCompatibility = 11
+[compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // 服务端 API 都由服务端 classloader 提供, 仅编译期需要, 不打包进插件 jar
+    compileOnly fileTree(dir: 'libs', include: ['*.jar'])
+}
+
+jar {
+    archiveBaseName = 'AmazingLobby'
+    archiveVersion = AMAZINGLOBBYVERSION
+    archiveClassifier = ''
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    // 把 plugin.json + config.yml 模板打进 jar 根目录:
+    // 服务端 PluginsLoad 从 plugin.json 发现插件, config.yml 供首启释放默认配置
+    from sourceSets.main.resources
+
+    // SnakeYAML 打进 jar (服务端不内置 YAML 解析器), 剥掉无关的 META-INF 元数据
+    from(zipTree(file('libs/snakeyaml-2.2.jar'))) {
+        exclude 'META-INF/**'
+    }
+}
