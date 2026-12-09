@@ -17,7 +17,7 @@ Author: Dongdong <hellodong@rustedsvrwiki.de5.net>
 Source: DongServer
 */
 
-package net.amazinglobby;
+package com.cn.Dongdong365.amazinglobby;
 
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.LoaderOptions;

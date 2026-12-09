@@ -7,8 +7,8 @@ rm -rf build
 mkdir -p build/classes
 echo "== 编译 (Server-All.jar 仅编译期; snakeyaml 会打进插件 jar; libs/* 通配免跨平台分隔符问题) =="
 javac -encoding UTF-8 -cp "libs/*" -d build/classes \
-    src/main/java/net/amazinglobby/AmazingLobbyPlugin.java \
-    src/main/java/net/amazinglobby/LobbyConfig.java
+    src/main/java/com/cn/Dongdong365/amazinglobby/AmazingLobbyPlugin.java \
+    src/main/java/com/cn/Dongdong365/amazinglobby/LobbyConfig.java
 
 echo "== 放置 plugin.json + config.yml 模板到 jar 根目录 =="
 cp src/main/resources/plugin.json build/classes/plugin.json

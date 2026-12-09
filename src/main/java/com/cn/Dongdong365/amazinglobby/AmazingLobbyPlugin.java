@@ -17,7 +17,7 @@ Author: Dongdong <hellodong@rustedsvrwiki.de5.net>
 Source: DongServer
 */
 
-package net.amazinglobby;
+package com.cn.Dongdong365.amazinglobby;
 
 import net.rwhps.server.data.global.Data;
 import net.rwhps.server.func.StrCons;
