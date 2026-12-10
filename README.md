@@ -8,9 +8,15 @@
 
 将插件安装到插件文件夹，启动服务器。
 
-打开 `data/plugins/amazinglobby/config.yml`。
+第一次启动会显示 
 
-根据注释简单编辑，输入 `amazinglobby reload` .
+```
+[WARN][Main] [AmazingLobby] 未检测到配置文件！已生成默认配置文件 E:\AIModels\rustedwarefareuplist\rtsuplist\CNKDNEXT2.3.1\data\plugins\data\amazinglobby\config.yml（来自内置模板或代码默认值）
+```
+
+按路径找到配置文件并打开。
+
+根据注释简单编辑，编辑完成。控制台输入 `amazinglobby reload` 重载使配置生效.
 
 享受。
 
@@ -43,9 +49,17 @@
 
 ### 设置
 
-首次启动服务器，打开 `data/plugins/amazinglobby/config.yml`。
+首次启动服务器
 
-可对照[默认配置模板](src/main/resources/config.yml)修改文案。保存后，在服务端控制台输入 `amazinglobby reload` 使配置生效。
+会显示 
+
+```
+[WARN][Main] [AmazingLobby] 未检测到配置文件！已生成默认配置文件 E:\AIModels\rustedwarefareuplist\rtsuplist\CNKDNEXT2.3.1\data\plugins\data\amazinglobby\config.yml（来自内置模板或代码默认值）
+```
+
+按路径找到配置文件并打开。
+
+可对照[配置注解](#配置注解)逐步修改配置与文案。保存后，在服务端控制台输入 `amazinglobby reload` 使配置生效。
 
 ## 进阶篇
 
@@ -238,19 +252,9 @@ override:
 
 ### 命令参考
 
-在**服务端控制台**输入 `amazinglobby` 查看帮助。
+**由于本插件极度依赖多条文本窜导致配置时使用命令较为复杂**
 
-| 命令 | 用途 |
-|------|------|
-| `amazinglobby status` | 查看各横幅开关 |
-| `amazinglobby reload` | 重读 `config.yml`，按新的 `timecheck` 调整检查间隔 |
-| `amazinglobby banner on` / `off` | 开启或关闭进服横幅 |
-| `amazinglobby start …` | 查看或修改开局广播 |
+**非必要建议不要使用命令编辑而是配置文件**
 
-`banner` 和 `start` 后可接 `show`（预览）、`on` / `off`（开关）、`add`（追加一行）、`clear`（清空）或 `set`（替换整段）。例如，下面的命令把开局广播设为两行，玩家下次开局时就能收到：
+~~无视风险继续~~：在**服务端控制台**输入 `amazinglobby` 查看帮助。
 
-```text
-amazinglobby start set 对局已开始！\n当前地图：{map}
-```
-
-房主和普通玩家的进服文案请分别改 `join.host`、`join.player`，再执行 `amazinglobby reload`。`amazinglobby banner set` 改的是旧版 `join.lines`，不会修改这两份文案。
