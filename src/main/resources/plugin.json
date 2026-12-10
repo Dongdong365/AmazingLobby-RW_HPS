@@ -5,5 +5,5 @@
   "main": "com.cn.Dongdong365.amazinglobby.AmazingLobbyPlugin",
   "description": "最棒善解人意的大厅插件！https://github.com/Dongdong365/AmazingLobby-RW_HPS",
   "version": "1.0.0",
-  "supportedVersions": ">= 3.0"
+  "supportedVersions": ">= 1.0"
 }
