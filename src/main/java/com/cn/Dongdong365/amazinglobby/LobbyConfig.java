@@ -175,18 +175,12 @@ public class LobbyConfig {
         public LinkedHashMap<String, TimedEntry> entries = new LinkedHashMap<>();
     }
 
-    /** 服务端内置欢迎覆盖: 启用后插件按所写值内存级改写 Data.configServer 的 enterAd/startAd */
+    /** 接管服务端内置欢迎: 开关为 true 时, 插件加载/重载把对应服务端配置清空, 由插件自己的文案接管 */
     public static class Override {
-        /** false=不动服务端配置 (默认) | true=加载/重载时改写 enterAd 与 startAd */
-        public boolean enabled = false;
-        /** 进服时服务端发给单个玩家的欢迎语改写值 (空串=清空) */
-        public String enterAd = "";
-        /** 开局时服务端发给整房间的广播改写值 (空串=清空) */
-        public String startAd = "";
-        /** enterAd 键在配置文件中是否显式写出; 只有写出 (含空串) 时 enabled 才真正改写该项 */
-        public boolean enterAdSet = false;
-        /** startAd 键在配置文件中是否显式写出; 只有写出 (含空串) 时 enabled 才真正改写该项 */
-        public boolean startAdSet = false;
+        /** true=清空服务端进服欢迎 enterAd, 进服文案由插件 join 段接管 (默认 false=不动) */
+        public boolean enterAd = false;
+        /** true=清空服务端开局广播 startAd, 开局文案由插件 start 段接管 (默认 false=不动) */
+        public boolean startAd = false;
     }
 
     // ==================== YAML 加载 ====================
@@ -347,16 +341,9 @@ public class LobbyConfig {
         Override o = new Override();
         if (obj instanceof Map) {
             Map<?, ?> om = (Map<?, ?>) obj;
-            o.enabled = firstBool(om, "enabled", def.enabled);
-            // 键存在即改写 (含空串=清空); 缺键保留服务端原值 —— 用 *Set 标记区分
-            Object enterAd = om.get("enterAd");
-            o.enterAdSet = enterAd != null;
-            o.enterAd = enterAd == null ? "" : String.valueOf(enterAd);
-            Object startAd = om.get("startAd");
-            o.startAdSet = startAd != null;
-            o.startAd = startAd == null ? "" : String.valueOf(startAd);
+            o.enterAd = firstBool(om, "enterAd", def.enterAd);
+            o.startAd = firstBool(om, "startAd", def.startAd);
         } else {
-            o.enabled = def.enabled;
             o.enterAd = def.enterAd;
             o.startAd = def.startAd;
         }
@@ -503,11 +490,9 @@ public class LobbyConfig {
         if ("override".equals(value)) {
             LobbyConfig def = defaultConfig();
             Override b = def.override;
-            StringBuilder sb = new StringBuilder();
-            sb.append(key).append(":\n");
-            sb.append("  enabled: ").append(b.enabled ? "true" : "false").append('\n');
-            // 追加段只写 enabled 总开关: enterAd/startAd 缺省=不改写服务端原值, 需要改写时再手动补行
-            return sb.toString();
+            return key + ":\n"
+                    + "  enterAd: " + (b.enterAd ? "true" : "false") + "\n"
+                    + "  startAd: " + (b.startAd ? "true" : "false") + "\n";
         }
         return key + ": " + formatYamlValue(value) + "\n";
     }

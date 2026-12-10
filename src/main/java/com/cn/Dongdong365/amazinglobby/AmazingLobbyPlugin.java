@@ -293,32 +293,36 @@ public class AmazingLobbyPlugin extends Plugin {
     }
 
     /**
-     * override: 启用时按字段名改写内存里的服务端 Data.configServer 的 enterAd/startAd (纯内存,
-     * 不回写管理员的 ConfigServer.json; 服务端重启后框架重读 JSON, 本方法在每次 onEnable/reload
-     * 都会再执行, 覆盖自动恢复)。只覆盖配置里显式写出的键 (空串=清空), 没写出的保留服务端原值。
-     * 走框架自带 AbstractBeanConfig.coverField(按字段名反射): 不依赖 BeanServerConfig 的字段数量/
-     * 顺序, 跨框架版本稳; 改的是活实例, 不碰 bindFile, 管理端 save() 落盘不受影响。
+     * override: 两个独立开关。enterAd=true 时清空服务端内置进服欢迎(单个玩家), 开局文案由插件 join 段接管;
+     * startAd=true 时清空服务端内置开局广播(整房间), 由插件 start 段接管。均为纯内存改写 (coverField),
+     * 不回写管理员的 ConfigServer.json; 服务端重启后框架重读 JSON, 本方法在每次 onEnable/reload 都会再执行,
+     * 接管自动恢复。走框架自带 AbstractBeanConfig.coverField(按字段名), 不依赖 BeanServerConfig 字段布局,
+     * 跨框架版本稳; 改活实例不碰 bindFile, 管理端 save() 落盘不受影响。
      */
     private void applyOverride() {
         LobbyConfig.Override o = config.override;
-        if (o == null || !o.enabled) {
+        if (o == null) {
             return;
         }
-        if (!o.enterAdSet && !o.startAdSet) {
-            Log.warn(TAG + "override 已启用, 但未写出 enterAd/startAd (注释掉的键不算), 服务端内置欢迎未改动");
-            return;
+        if (o.enterAd) {
+            if (!config.join.enabled) {
+                Log.warn(TAG + "override.enterAd 已接管进服欢迎, 但 join 段已关闭 —— 进服场景将无任何欢迎文案, 请开启 join 或关闭此项");
+            }
+            if (Data.configServer.coverField("enterAd", "")) {
+                Log.info(TAG + "已接管进服欢迎: 服务端内置 enterAd 已清空, 由插件 join 段接管");
+            } else {
+                Log.error(TAG + "接管进服欢迎失败: coverField(enterAd) 未生效");
+            }
         }
-        // 用框架自带的 coverField(按字段名反射)改活实例: 不依赖 BeanServerConfig 的字段数量/顺序,
-        // 跨框架版本稳 (全参 copy() 会因字段增减 NoSuchMethodError); 改活实例, save() 落盘不受影响。
-        if (o.enterAdSet) {
-            boolean ok = Data.configServer.coverField("enterAd", o.enterAd);
-            Log.info(TAG + (ok ? "已覆盖" : "覆盖失败") + " 进服欢迎 enterAd -> "
-                    + (o.enterAd.isEmpty() ? "(清空)" : o.enterAd));
-        }
-        if (o.startAdSet) {
-            boolean ok = Data.configServer.coverField("startAd", o.startAd);
-            Log.info(TAG + (ok ? "已覆盖" : "覆盖失败") + " 开局广播 startAd -> "
-                    + (o.startAd.isEmpty() ? "(清空)" : o.startAd));
+        if (o.startAd) {
+            if (!config.start.enabled) {
+                Log.warn(TAG + "override.startAd 已接管开局广播, 但 start 段已关闭 —— 开局场景将无广播文案, 请开启 start 或关闭此项");
+            }
+            if (Data.configServer.coverField("startAd", "")) {
+                Log.info(TAG + "已接管开局广播: 服务端内置 startAd 已清空, 由插件 start 段接管");
+            } else {
+                Log.error(TAG + "接管开局广播失败: coverField(startAd) 未生效");
+            }
         }
     }
 
