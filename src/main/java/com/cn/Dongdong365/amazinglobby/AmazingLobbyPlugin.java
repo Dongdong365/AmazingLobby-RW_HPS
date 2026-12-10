@@ -19,7 +19,6 @@ Source: DongServer
 
 package com.cn.Dongdong365.amazinglobby;
 
-import net.rwhps.server.data.bean.BeanServerConfig;
 import net.rwhps.server.data.global.Data;
 import net.rwhps.server.func.StrCons;
 import net.rwhps.server.game.event.EventManage;
@@ -294,14 +293,11 @@ public class AmazingLobbyPlugin extends Plugin {
     }
 
     /**
-     * override: 启用时用 copy() 替换内存里的服务端 Data.configServer (纯内存, 不回写管理员的
-     * ConfigServer.json; 服务端重启后框架重读 JSON, 本方法在每次 onEnable/reload 都会再执行, 覆盖自动恢复)。
-     * 只覆盖配置里显式写出的键 (空串=清空), 没写出的保留服务端原值。
-     * 两个必做动作:
-     *  1. copy() 是全参 21 位调用, 顺序即 BeanServerConfig 声明顺序 (见下方行内注释);
-     *     框架升级 Server-All.jar 加字段时这里会编译报错, 按新顺序补齐即可。
-     *  2. copy() 新实例不带 @Transient 的 bindFile 绑定 (管理端 save() 落盘要用的 FileUtils),
-     *     必须重新 bindFile(Companion 共享的文件), 否则服务端保存配置时抛 LateinitPropertyAccessException。
+     * override: 启用时按字段名改写内存里的服务端 Data.configServer 的 enterAd/startAd (纯内存,
+     * 不回写管理员的 ConfigServer.json; 服务端重启后框架重读 JSON, 本方法在每次 onEnable/reload
+     * 都会再执行, 覆盖自动恢复)。只覆盖配置里显式写出的键 (空串=清空), 没写出的保留服务端原值。
+     * 走框架自带 AbstractBeanConfig.coverField(按字段名反射): 不依赖 BeanServerConfig 的字段数量/
+     * 顺序, 跨框架版本稳; 改的是活实例, 不碰 bindFile, 管理端 save() 落盘不受影响。
      */
     private void applyOverride() {
         LobbyConfig.Override o = config.override;
@@ -312,36 +308,18 @@ public class AmazingLobbyPlugin extends Plugin {
             Log.warn(TAG + "override 已启用, 但未写出 enterAd/startAd (注释掉的键不算), 服务端内置欢迎未改动");
             return;
         }
-        BeanServerConfig cur = Data.configServer;
-        BeanServerConfig copy = cur.copy(
-                cur.getServerID(),                                  // serverID
-                o.enterAdSet ? o.enterAd : cur.getEnterAd(),        // enterAd
-                o.startAdSet ? o.startAd : cur.getStartAd(),        // startAd
-                cur.getMaxPlayerJoinAd(),                           // maxPlayerJoinAd
-                cur.getStartPlayerJoinAd(),                         // startPlayerJoinAd
-                cur.getPasswd(),                                    // passwd
-                cur.getMaxPlayer(),                                  // maxPlayer
-                cur.getOneAdmin(),                                  // oneAdmin
-                cur.getStartMinPlayerSize(),                        // startMinPlayerSize
-                cur.getAutoStartMinPlayerSize(),                    // autoStartMinPlayerSize
-                cur.getMaxGameIngTime(),                            // maxGameIngTime
-                cur.getMaxOnlyAIGameIngTime(),                      // maxOnlyAIGameIngTime
-                cur.getEnableAI(),                                   // enableAI
-                cur.getMaxMessageLen(),                              // maxMessageLen
-                cur.getMaxUnit(),                                    // maxUnit
-                cur.getDefIncome(),                                  // defIncome
-                cur.isAfk(),                                         // isAfk
-                cur.getMuteAll(),                                    // muteAll
-                cur.getTurnStoneIntoGold(),                          // turnStoneIntoGold
-                cur.getModsLoadErrorPrint(),                         // modsLoadErrorPrint
-                cur.getSaveRePlayFile()                              // saveRePlayFile
-        );
-        copy.bindFile(BeanServerConfig.Companion.getFileUtils());   // 重新绑定落盘文件 (copy 不带 @Transient 的 bindFile)
-        Data.configServer = copy;
-        Log.info(TAG + "已覆盖服务端内置欢迎: enterAd->"
-                + (o.enterAdSet ? (o.enterAd.isEmpty() ? "(清空)" : o.enterAd) : "(保留)")
-                + " / startAd->"
-                + (o.startAdSet ? (o.startAd.isEmpty() ? "(清空)" : o.startAd) : "(保留)"));
+        // 用框架自带的 coverField(按字段名反射)改活实例: 不依赖 BeanServerConfig 的字段数量/顺序,
+        // 跨框架版本稳 (全参 copy() 会因字段增减 NoSuchMethodError); 改活实例, save() 落盘不受影响。
+        if (o.enterAdSet) {
+            boolean ok = Data.configServer.coverField("enterAd", o.enterAd);
+            Log.info(TAG + (ok ? "已覆盖" : "覆盖失败") + " 进服欢迎 enterAd -> "
+                    + (o.enterAd.isEmpty() ? "(清空)" : o.enterAd));
+        }
+        if (o.startAdSet) {
+            boolean ok = Data.configServer.coverField("startAd", o.startAd);
+            Log.info(TAG + (ok ? "已覆盖" : "覆盖失败") + " 开局广播 startAd -> "
+                    + (o.startAd.isEmpty() ? "(清空)" : o.startAd));
+        }
     }
 
     private void saveConfig() {
