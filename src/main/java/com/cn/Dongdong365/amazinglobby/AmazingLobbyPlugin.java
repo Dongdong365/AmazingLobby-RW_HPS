@@ -288,42 +288,7 @@ public class AmazingLobbyPlugin extends Plugin {
         if (loaded.legacyBuguKeyUsed) {
             Log.warn(TAG + "配置使用了旧键 `bugu` (已改名 `hourly`), 本次已按旧键读取; 建议把 config.yml 里的 `bugu` 段改名为 `hourly`。");
         }
-        applyOverride();
         Log.debug(TAG + "配置加载成功: " + f.getPath());
-    }
-
-    /**
-     * override: 两个独立开关。enterAd=true 时清空服务端内置进服欢迎(单个玩家), 开局文案由插件 join 段接管;
-     * startAd=true 时清空服务端内置开局广播(整房间), 由插件 start 段接管。均为纯内存改写 (coverField),
-     * 不回写管理员的 ConfigServer.json; 服务端重启后框架重读 JSON, 本方法在每次 onEnable/reload 都会再执行,
-     * 接管自动恢复。走框架自带 AbstractBeanConfig.coverField(按字段名), 不依赖 BeanServerConfig 字段布局,
-     * 跨框架版本稳; 改活实例不碰 bindFile, 管理端 save() 落盘不受影响。
-     */
-    private void applyOverride() {
-        LobbyConfig.Override o = config.override;
-        if (o == null) {
-            return;
-        }
-        if (o.enterAd) {
-            if (!config.join.enabled) {
-                Log.warn(TAG + "override.enterAd 已接管进服欢迎, 但 join 段已关闭 —— 进服场景将无任何欢迎文案, 请开启 join 或关闭此项");
-            }
-            if (Data.configServer.coverField("enterAd", "")) {
-                Log.info(TAG + "已接管进服欢迎: 服务端内置 enterAd 已清空, 由插件 join 段接管");
-            } else {
-                Log.error(TAG + "接管进服欢迎失败: coverField(enterAd) 未生效");
-            }
-        }
-        if (o.startAd) {
-            if (!config.start.enabled) {
-                Log.warn(TAG + "override.startAd 已接管开局广播, 但 start 段已关闭 —— 开局场景将无广播文案, 请开启 start 或关闭此项");
-            }
-            if (Data.configServer.coverField("startAd", "")) {
-                Log.info(TAG + "已接管开局广播: 服务端内置 startAd 已清空, 由插件 start 段接管");
-            } else {
-                Log.error(TAG + "接管开局广播失败: coverField(startAd) 未生效");
-            }
-        }
     }
 
     private void saveConfig() {
@@ -387,7 +352,8 @@ public class AmazingLobbyPlugin extends Plugin {
         private boolean isHost(PlayerHess player) {
             try {
                 return player != null && player.isAdmin();
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                // 跨框架版本: isAdmin 可能 NoSuchMethodError, 降级为非房主, 用玩家文案, 不阻断横幅
                 return false;
             }
         }
@@ -471,9 +437,17 @@ public class AmazingLobbyPlugin extends Plugin {
 
     private void sendTo(PlayerHess player, String msg) {
         try {
-            player.sendSystemMessage(msg);
-        } catch (Exception ignored) {
-            // 连接已断开等: 静默跳过
+            // 走框架底层连接通道 (AbstractNetConnectServer.sendSystemMessage) 发单玩家消息, 与整房
+            // 广播 (CallManage, 即 room.getCall()) 同源 —— interval/hourly 能正常发出即证明它稳定。
+            // 不用最上面那层薄封装 PlayerHess.sendSystemMessage: 跨插件 classloader 时该薄方法
+            // 在部分运行时框架版本里链不上, 报 NoSuchMethodError。
+            net.rwhps.server.net.core.server.AbstractNetConnectServer con = player.getCon();
+            if (con == null) {
+                return;   // 连接未绑定 (玩家已断线等): 静默跳过
+            }
+            con.sendSystemMessage(msg);
+        } catch (Throwable ignored) {
+            // 连接已断开 / 跨框架版本该通道缺失 (NoSuchMethodError) 等: 静默跳过, 不阻断其余逻辑
         }
     }
 
@@ -630,31 +604,37 @@ public class AmazingLobbyPlugin extends Plugin {
         }
         if (msgs.isEmpty()) return;
         if (config.enter) {
-            // 合并成一条: 用平台真实换行符 (Windows=\r\n, Linux/Mac=\n) 分隔。
-            // 框架 sendSystemMessage 经 writeUTF 原样透传字符串, 客户端按真换行渲染,
-            // 字面量反斜杠+n (\n 两字符) 客户端不认故不换行 —— 与 RW-HPS 自带 .help 多行消息同款。
-            room.getCall().sendSystemMessage(String.join(System.lineSeparator(), msgs));
+            // 合并成一条: 固定用 LF (\n) 分隔。客户端只认 LF 换行 —— 框架 i18n 里 74 条能正确
+            // 换行的多行消息全用 \n, 0 条用 \r; 而 System.lineSeparator() 在 Windows 上是
+            // \r\n (CRLF), 客户端不认 CRLF 当换行, 会把多行挤成一行 (Linux 上 \n 才碰巧正常)。
+            // 故不用平台分隔符, 写死 "\n" 与框架自带 .help 多行消息的客户端渲染约定一致。
+            sleepQuiet(FIRST_SEND_DELAY_MS);
+            room.getCall().sendSystemMessage(String.join("\n", msgs));
             return;
         }
         if (config.chatfix) {
+            sleepQuiet(FIRST_SEND_DELAY_MS);
             for (int i = msgs.size() - 1; i >= 0; i--) {
                 room.getCall().sendSystemMessage(msgs.get(i));
-                if (i > 0) sleepQuiet();
+                if (i > 0) sleepQuiet(SEND_GAP_MS);
             }
         } else {
+            sleepQuiet(FIRST_SEND_DELAY_MS);
             for (int i = 0; i < msgs.size(); i++) {
                 room.getCall().sendSystemMessage(msgs.get(i));
-                if (i < msgs.size() - 1) sleepQuiet();
+                if (i < msgs.size() - 1) sleepQuiet(SEND_GAP_MS);
             }
         }
     }
 
-    /** 逐条发送时的固定间隔 (ms): 客户端按到达时刻给同批消息堆叠排序, 拉开间隔使阅读顺序稳定. 写死 100ms, 不开配置项. */
+    /** 每批消息第一条发送前的固定延迟 (ms): 写死 200ms, 不开配置项. */
+    private static final int FIRST_SEND_DELAY_MS = 200;
+    /** 逐条发送时相邻消息间的固定间隔 (ms): 客户端按到达时刻给同批消息堆叠排序, 拉开间隔使阅读顺序稳定. 写死 100ms, 不开配置项. */
     private static final int SEND_GAP_MS = 100;
 
-    private static void sleepQuiet() {
+    private static void sleepQuiet(int ms) {
         try {
-            Thread.sleep(SEND_GAP_MS);
+            Thread.sleep(ms);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -675,18 +655,23 @@ public class AmazingLobbyPlugin extends Plugin {
         }
         if (msgs.isEmpty()) return;
         if (config.enter) {
-            sendTo(player, String.join(System.lineSeparator(), msgs));   // 平台真实换行符, 客户端原生换行
+            // 固定 LF (\n): 客户端只认 LF 换行 (框架 i18n 同款约定); System.lineSeparator() 在
+            // Windows 上是 CRLF, 客户端不认会把多行挤成一行, 故不用平台分隔符。
+            sleepQuiet(FIRST_SEND_DELAY_MS);
+            sendTo(player, String.join("\n", msgs));
             return;
         }
         if (config.chatfix) {
+            sleepQuiet(FIRST_SEND_DELAY_MS);
             for (int i = msgs.size() - 1; i >= 0; i--) {
                 sendTo(player, msgs.get(i));   // 倒序
-                if (i > 0) sleepQuiet();
+                if (i > 0) sleepQuiet(SEND_GAP_MS);
             }
         } else {
+            sleepQuiet(FIRST_SEND_DELAY_MS);
             for (int i = 0; i < msgs.size(); i++) {
                 sendTo(player, msgs.get(i));
-                if (i < msgs.size() - 1) sleepQuiet();
+                if (i < msgs.size() - 1) sleepQuiet(SEND_GAP_MS);
             }
         }
     }
@@ -746,7 +731,8 @@ public class AmazingLobbyPlugin extends Plugin {
             if (room != null) {
                 return room.getPlayerManage().playerGroup.size();
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
+            // 跨框架版本: 该调用可能 NoSuchMethodError (Error), 降级返回 0, 不阻断横幅
         }
         return 0;
     }
@@ -754,7 +740,7 @@ public class AmazingLobbyPlugin extends Plugin {
     private static int safeMax() {
         try {
             return Data.configServer.getMaxPlayer();
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return -1;
         }
     }
@@ -767,7 +753,8 @@ public class AmazingLobbyPlugin extends Plugin {
                     return m;
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
+            // 跨框架版本降级: 取不到地图名不影响其余占位符
         }
         return "-";
     }
@@ -776,7 +763,7 @@ public class AmazingLobbyPlugin extends Plugin {
         try {
             String n = Data.config.getServerName();
             return n == null ? "-" : n;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return "-";
         }
     }
@@ -784,7 +771,8 @@ public class AmazingLobbyPlugin extends Plugin {
     private static ServerRoom safeRoom(net.rwhps.server.game.headless.core.AbstractGameModule module) {
         try {
             return module == null ? null : module.getRoom();
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            // 跨框架版本: getRoom 可能 NoSuchMethodError, 降级为 null 不阻断其它逻辑
             return null;
         }
     }

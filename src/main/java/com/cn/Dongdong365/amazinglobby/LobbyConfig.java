@@ -63,8 +63,6 @@ public class LobbyConfig {
     public Hourly hourly;
     /** 周期广播: 每 minutes 分钟给整房间发一条, messages 多条按序轮流 */
     public Interval interval;
-    /** 服务端内置欢迎覆盖: 加载/重载时内存级改写 Data.configServer 的 enterAd/startAd (空串=清空) */
-    public Override override;
     /** 磁盘上用的是旧键 bugu (hourly 缺失时回退读取) —— 供调用方提示用户改名; 新键存在时恒为 false */
     public boolean legacyBuguKeyUsed = false;
 
@@ -75,7 +73,6 @@ public class LobbyConfig {
         timeperiod = new TimeBlock();
         hourly = new Hourly();
         interval = new Interval();
-        override = new Override();
     }
 
     /** 默认值 (与内置模板 config.yml 保持一致: 用于配置文件解析失败回退 + 缺键补齐) */
@@ -175,14 +172,6 @@ public class LobbyConfig {
         public LinkedHashMap<String, TimedEntry> entries = new LinkedHashMap<>();
     }
 
-    /** 接管服务端内置欢迎: 开关为 true 时, 插件加载/重载把对应服务端配置清空, 由插件自己的文案接管 */
-    public static class Override {
-        /** true=清空服务端进服欢迎 enterAd, 进服文案由插件 join 段接管 (默认 false=不动) */
-        public boolean enterAd = false;
-        /** true=清空服务端开局广播 startAd, 开局文案由插件 start 段接管 (默认 false=不动) */
-        public boolean startAd = false;
-    }
-
     // ==================== YAML 加载 ====================
 
     /**
@@ -242,7 +231,6 @@ public class LobbyConfig {
         }
         c.hourly = readHourly(hourlyObj, c.hourly);
         c.interval = readInterval(m.get("interval"), c.interval);
-        c.override = readOverride(m.get("override"), c.override);
         return c;
     }
 
@@ -336,20 +324,6 @@ public class LobbyConfig {
         return b;
     }
 
-    @SuppressWarnings("unchecked")
-    private static Override readOverride(Object obj, Override def) {
-        Override o = new Override();
-        if (obj instanceof Map) {
-            Map<?, ?> om = (Map<?, ?>) obj;
-            o.enterAd = firstBool(om, "enterAd", def.enterAd);
-            o.startAd = firstBool(om, "startAd", def.startAd);
-        } else {
-            o.enterAd = def.enterAd;
-            o.startAd = def.startAd;
-        }
-        return o;
-    }
-
     /** 读取 int 配置: 数字直接取; 字符串数字解析; 越界/非法回默认 (touplist 同款容错)。 */
     private static int firstInt(Map<?, ?> m, String k, int def) {
         Object v = m.get(k);
@@ -409,7 +383,6 @@ public class LobbyConfig {
         map.put("timeperiod", "timeblock");
         map.put("hourly", "hourly");
         map.put("interval", "interval");
-        map.put("override", "override");
         ALL_CONFIG_KEYS_SCHEMA = Collections.unmodifiableMap(map);
     }
 
@@ -486,13 +459,6 @@ public class LobbyConfig {
                 appendList(sb, "    message", e.message);
             }
             return sb.toString();
-        }
-        if ("override".equals(value)) {
-            LobbyConfig def = defaultConfig();
-            Override b = def.override;
-            return key + ":\n"
-                    + "  enterAd: " + (b.enterAd ? "true" : "false") + "\n"
-                    + "  startAd: " + (b.startAd ? "true" : "false") + "\n";
         }
         return key + ": " + formatYamlValue(value) + "\n";
     }
