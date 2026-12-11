@@ -344,7 +344,7 @@ public class AmazingLobbyPlugin extends Plugin {
                     }
                 }
             } catch (Throwable t) {
-                Log.error(TAG + "发送进服横幅失败", t);
+                Log.error(TAG + "发送进服欢迎失败", t);
             }
         }
 
@@ -628,9 +628,9 @@ public class AmazingLobbyPlugin extends Plugin {
     }
 
     /** 每批消息第一条发送前的固定延迟 (ms): 写死 200ms, 不开配置项. */
-    private static final int FIRST_SEND_DELAY_MS = 200;
+    private static final int FIRST_SEND_DELAY_MS = 60;
     /** 逐条发送时相邻消息间的固定间隔 (ms): 客户端按到达时刻给同批消息堆叠排序, 拉开间隔使阅读顺序稳定. 写死 100ms, 不开配置项. */
-    private static final int SEND_GAP_MS = 100;
+    private static final int SEND_GAP_MS = 3;
 
     private static void sleepQuiet(int ms) {
         try {
