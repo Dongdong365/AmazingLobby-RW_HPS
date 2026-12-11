@@ -8,6 +8,7 @@
 #          {twelvetime} 当前时间(12h，时间后面的标记见下方 ampm)
 #  多行: 写在对应 section 的列表里 (一行一个条目)
 #  注意: 条目名字 (test1/testa 等) 在整份文件里不允许重复, 重复时后者生效
+# 注意yml格式！"号优先选离得最近的！如果"号后面有变格式的内容就会爆炸。一个内容必须一前一后且中间不能出现
 # ===================================================================
 # by:DongServer->Rustedwarfare Dongdong<hellodong@rustedsvrwiki.de5.net>
 
