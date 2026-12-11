@@ -14,6 +14,10 @@
 
 <img src=".assets/pi.png" alt="AmazingLobby 功能预览：定点问好、时段问好、周期广播、整点报时" width="100%">
 
+> 以上演示使用 CNKD-NEXT 服务端+ HPSToCnkd 补丁前置
+>
+> RW-HPS 原端测试完全可用
+
 ## 快速上手
 
 将插件安装到插件文件夹，启动服务器。
